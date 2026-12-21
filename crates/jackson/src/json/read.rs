@@ -463,6 +463,17 @@ impl Parser {
         self.row_start = self.ptr;
     }
 
+    /// jackson-core 2.23 moves the error location's line past a raw line break inside a string value (`c` was just
+    /// read, and is a control character here); LF, CR and CRLF each count once.
+    fn count_string_break(&mut self, c: u16) {
+        if c == 13 {
+            self.skip_cr();
+        } else if c == 10 {
+            self.row += 1;
+            self.row_start = self.ptr;
+        }
+    }
+
     /// `_skipComment` (after `/`) and `_skipYAMLComment` (after `#`): `true` when `i` opened a comment, now skipped.
     fn skip_comment_if(&mut self, i: i32) -> Result<bool, JacksonError> {
         if i == 47 {
@@ -688,7 +699,7 @@ impl Parser {
             let name = if i == 34 && self.utf8 {
                 self.parse_name_utf8()?
             } else if i == 34 {
-                self.parse_string(" in field name", "name")?
+                self.parse_string(" in field name", "name", true)?
             } else {
                 self.odd_name(i)?
             };
@@ -749,7 +760,7 @@ impl Parser {
         self.token_col = self.ptr - self.row_start;
         Ok(match i {
             34 if self.utf8 => Token::Str(self.parse_string_utf8()?),
-            34 => Token::Str(self.parse_string(": was expecting closing quote for a string value", "string value")?),
+            34 => Token::Str(self.parse_string(": was expecting closing quote for a string value", "string value", false)?),
             45 => self.parse_signed_number(true)?,
             43 => {
                 if self.at_end() {
@@ -912,7 +923,8 @@ impl Parser {
         Ok(())
     }
 
-    fn parse_string(&mut self, eof_msg: &str, ctxt_desc: &str) -> Result<String, JacksonError> {
+    /// A double-quoted name or value (`is_name`); only a value's raw line breaks move the location's line.
+    fn parse_string(&mut self, eof_msg: &str, ctxt_desc: &str, is_name: bool) -> Result<String, JacksonError> {
         let mut out: Vec<u16> = Vec::new();
         loop {
             if self.at_end() {
@@ -925,15 +937,50 @@ impl Parser {
             }
             if c == 92 {
                 let d = self.decode_escaped()?;
-                out.push(d);
+                if is_name {
+                    self.check_name_surrogate(d, &mut out)?;
+                } else {
+                    out.push(d);
+                }
                 continue;
             }
             if c < 32 {
                 self.unquoted_control_char(c, ctxt_desc)?;
+                if !is_name {
+                    self.count_string_break(c);
+                }
             }
             out.push(c);
         }
         Ok(String::from_utf16_lossy(&out))
+    }
+
+    /// A name's escaped `\uXXXX` unit `d`, as jackson-core 2.23 checks it: a high surrogate must be followed by an
+    /// escaped low one (the pair is pushed), a lone low surrogate is an error. Other units are pushed as they are.
+    fn check_name_surrogate(&mut self, d: u16, out: &mut Vec<u16>) -> Result<(), JacksonError> {
+        match d {
+            0xD800..=0xDBFF => {
+                if self.at_end() {
+                    return Err(self.eof_error(" in field name"));
+                }
+                let next = self.buf[self.ptr];
+                if next != 92 {
+                    return Err(self.parse_error(format!(
+                        "Broken surrogate pair in field name: expected '\\' to start low surrogate, got 0x{next:x}"
+                    )));
+                }
+                self.ptr += 1;
+                let lo = self.decode_escaped()?;
+                if !(0xDC00..=0xDFFF).contains(&lo) {
+                    return Err(self.parse_error(format!("Broken surrogate pair in field name: expected low surrogate, got 0x{lo:04X}")));
+                }
+                out.push(d);
+                out.push(lo);
+            }
+            0xDC00..=0xDFFF => return Err(self.parse_error(format!("Unexpected low surrogate in field name: 0x{d:x}"))),
+            _ => out.push(d),
+        }
+        Ok(())
     }
 
     /// `_handleApos`: a string value in apostrophes.
@@ -950,6 +997,7 @@ impl Parser {
                 92 => out.push(self.decode_escaped()?),
                 _ if c < 32 => {
                     self.unquoted_control_char(c, "string value")?;
+                    self.count_string_break(c);
                     out.push(c);
                 }
                 _ => out.push(c),
@@ -1383,6 +1431,7 @@ impl Parser {
                 92 => out.push(self.decode_escaped()?),
                 _ if c < 32 => {
                     self.unquoted_control_char(c, "string value")?;
+                    self.count_string_break(c);
                     out.push(c);
                 }
                 _ if c < 0x80 => out.push(c),

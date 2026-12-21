@@ -91,3 +91,56 @@ fn matches_jackson_reading_bytes() {
     }
     assert!(failures.is_empty(), "{} mismatches:\n{}", failures.len(), failures.join("\n"));
 }
+
+/// jackson-core 2.23's error text on the vectors of mock-server's `tests/files/jackson-syntax` (a48, b15, d01-d03):
+/// a raw line break inside a string value counts as a line, and an escaped name's surrogates are paired or rejected.
+fn mockserver_error(text: &str) -> String {
+    let e = read_tree(text, ReadFeatures::mockserver()).unwrap_err();
+    format!("{}: {}", e.class, e.message)
+}
+
+const SRC: &str = "[Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled);";
+
+#[test]
+fn a_line_break_in_a_string_value_moves_the_line_a48_b15() {
+    assert_eq!(
+        mockserver_error("{\"a\": \"x\ny\""),
+        format!(
+            "com.fasterxml.jackson.core.io.JsonEOFException: Unexpected end-of-input: expected close marker for Object (start marker at {SRC} line: 1, column: 1])\n at {SRC} line: 2, column: 3]"
+        )
+    );
+    assert_eq!(
+        mockserver_error("{\"a\": \"x\ny"),
+        format!("com.fasterxml.jackson.core.io.JsonEOFException: Unexpected end-of-input: was expecting closing quote for a string value\n at {SRC} line: 2, column: 2]")
+    );
+}
+
+#[test]
+fn cr_and_crlf_in_a_string_value_count_once_and_a_name_counts_none() {
+    let eof = |line: u32, col: u32| {
+        format!("com.fasterxml.jackson.core.io.JsonEOFException: Unexpected end-of-input: was expecting closing quote for a string value\n at {SRC} line: {line}, column: {col}]")
+    };
+    assert_eq!(mockserver_error("{\"a\": \"x\ry"), eof(2, 2));
+    assert_eq!(mockserver_error("{\"a\": \"x\r\ny"), eof(2, 2));
+    assert_eq!(mockserver_error("{\"a\": \"x\n\ny"), eof(3, 2));
+    assert_eq!(mockserver_error("{\"a\": 'x\ny"), eof(2, 2));
+    // a raw line break inside a name moves nothing
+    let e = mockserver_error("{\"a\nb");
+    assert!(e.ends_with("line: 1, column: 6]"), "{e}");
+}
+
+#[test]
+fn a_broken_surrogate_pair_in_an_escaped_name_fails_d01_d02_d03() {
+    let parse = |detail: &str, col: u32| format!("com.fasterxml.jackson.core.JsonParseException: {detail}\n at {SRC} line: 1, column: {col}]");
+    assert_eq!(
+        mockserver_error(r#"{"\ud800x": 1}"#),
+        parse("Broken surrogate pair in field name: expected '\\' to start low surrogate, got 0x78", 9)
+    );
+    assert_eq!(mockserver_error(r#"{"\udc00": 1}"#), parse("Unexpected low surrogate in field name: 0xdc00", 9));
+    assert_eq!(
+        mockserver_error(r#"{"\ud800\u0041": 1}"#),
+        parse("Broken surrogate pair in field name: expected low surrogate, got 0x0041", 15)
+    );
+    // a well-formed pair, and a surrogate escape in a value, still read
+    assert!(read_tree(r#"{"\ud83d\ude00": "\ud800"}"#, ReadFeatures::mockserver()).is_ok());
+}
