@@ -1,6 +1,6 @@
 [package]
 name = "swagger-parser-rs"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "Apache-2.0"
 rust-version = "1.88"
@@ -27,10 +27,10 @@ members = ["crates/jackson", "crates/snakeyaml", "crates/java-rt", "crates/safe-
 name = "swagger_parser"
 
 [dependencies]
-jackson = { package = "jackson-rs", path = "crates/jackson", version = "0.1.0" }
-snakeyaml = { package = "snakeyaml-rs", path = "crates/snakeyaml", version = "0.1.0" }
-java-rt = { package = "java-rt-rs", path = "crates/java-rt", version = "0.1.0" }
-swagger-parser-safe-url-resolver = { package = "swagger-parser-safe-url-resolver-rs", path = "crates/safe-url-resolver", version = "0.1.0" }
+jackson = { package = "jackson-rs", path = "crates/jackson", version = "0.1.1" }
+snakeyaml = { package = "snakeyaml-rs", path = "crates/snakeyaml", version = "0.1.1" }
+java-rt = { package = "java-rt-rs", path = "crates/java-rt", version = "0.1.1" }
+swagger-parser-safe-url-resolver = { package = "swagger-parser-safe-url-resolver-rs", path = "crates/safe-url-resolver", version = "0.1.1" }
 indexmap = "2.14.2"
 num-bigint = "0.4.8"
 parking_lot = "0.12.5"

@@ -290,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "java-rt-rs"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "js-sys"
@@ -690,7 +690,7 @@ checksum = "f9395f0f0eee849a9b707b2f06bb92a6a422090e2123bb2ef8e87a0e61892a8e"
 
 [[package]]
 name = "snakeyaml-rs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "java-compat-rs",
@@ -709,7 +709,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "swagger-parser-rs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "indexmap",
@@ -730,7 +730,7 @@ dependencies = [
 
 [[package]]
 name = "swagger-parser-safe-url-resolver-rs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "java-rt-rs",
  "parking_lot",

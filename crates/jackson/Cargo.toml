@@ -23,6 +23,6 @@ name = "jackson"
 indexmap = "2.14.2"
 num-bigint = "0.4.8"
 num-traits = "0.2"
-snakeyaml = { package = "snakeyaml-rs", path = "../snakeyaml", version = "0.1.0" }
-java-rt = { package = "java-rt-rs", path = "../java-rt", version = "0.1.0" }
+snakeyaml = { package = "snakeyaml-rs", path = "../snakeyaml", version = "0.1.1" }
+java-rt = { package = "java-rt-rs", path = "../java-rt", version = "0.1.1" }
 java-compat = { package = "java-compat-rs", path = "../../../java-compat-rs", version = "0.1.0" }

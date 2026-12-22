@@ -1,6 +1,6 @@
 [package]
 name = "swagger-parser-safe-url-resolver-rs"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "Apache-2.0"
 rust-version = "1.87"
@@ -17,7 +17,7 @@ include = ["/src/**"]
 name = "swagger_parser_safe_url_resolver"
 
 [dependencies]
-java-rt = { package = "java-rt-rs", path = "../java-rt", version = "0.1.0" }
+java-rt = { package = "java-rt-rs", path = "../java-rt", version = "0.1.1" }
 
 [dev-dependencies]
 parking_lot = "0.12.5"
